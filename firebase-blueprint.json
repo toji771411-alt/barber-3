@@ -1,0 +1,90 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Patron of The Barber Craft",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "points": { "type": "integer", "description": "Credits of Honor" },
+        "walletBalance": { "type": "number" },
+        "role": { "type": "string", "enum": ["customer", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Reservation at the Atelier",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "serviceId": { "type": "string" },
+        "serviceTitle": { "type": "string" },
+        "slot": { "type": "string" },
+        "date": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "cancelled", "completed"] },
+        "isEmergency": { "type": "boolean" },
+        "barberName": { "type": "string", "description": "Selected master barber" },
+        "price": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "serviceId", "slot", "date"]
+    },
+    "Service": {
+      "title": "Service",
+      "description": "Grooming Ritual",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "price": { "type": "number" },
+        "duration": { "type": "string" },
+        "pointsValue": { "type": "integer" }
+      }
+    },
+    "Reward": {
+      "title": "Reward",
+      "description": "Artifact of Redemption",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "pointsRequired": { "type": "integer" },
+        "description": { "type": "string" }
+      }
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "Member profiles and point balances"
+    },
+    "bookings/{bookingId}": {
+      "schema": "Booking",
+      "description": "Historical and future appointments"
+    },
+    "services/{serviceId}": {
+      "schema": "Service",
+      "description": "Available rituals at the salon"
+    },
+    "rewards/{rewardId}": {
+      "schema": "Reward",
+      "description": "Items in the Vault of Artifacts"
+    },
+    "redemptions/{redemptionId}": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "userId": { "type": "string" },
+          "rewardTitle": { "type": "string" },
+          "pointCost": { "type": "integer" },
+          "status": { "type": "string", "enum": ["pending_fulfillment", "fulfilled", "cancelled"] },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "description": "History of point redemptions"
+    }
+  }
+}

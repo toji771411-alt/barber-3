@@ -1,0 +1,71 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper Functions
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isAdmin() { 
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) || 
+        request.auth.token.email == 'thebarbercraft@gmail.com'
+      ); 
+    }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    
+    // Entity Validations
+    function isValidUser(data) {
+      return (data.email == null || (data.email is string && data.email.size() > 3)) &&
+             (data.points == null || (data.points is int && data.points >= 0)) &&
+             (data.walletBalance == null || (data.walletBalance is number && data.walletBalance >= 0));
+    }
+
+    function isValidBooking(data) {
+      return data.userId == request.auth.uid &&
+             data.serviceId is string &&
+             data.slot is string &&
+             data.date is string &&
+             data.status in ['pending', 'confirmed', 'cancelled', 'completed'] &&
+             data.price is number;
+    }
+
+    // Collection: Users
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if (isOwner(userId) && isValidUser(request.resource.data) && 
+                      request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'avatarUrl', 'points', 'walletBalance', 'email', 'uid']))
+                      || isAdmin();
+    }
+
+    // Collection: Bookings
+    match /bookings/{bookingId} {
+      allow get: if isOwner(resource.data.userId) || isAdmin();
+      allow list: if (isSignedIn() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow create: if isVerified() && isValidBooking(request.resource.data);
+      allow update: if isAdmin(); // Only admins can confirm/complete bookings
+    }
+
+    // Collection: Services & Rewards
+    match /services/{serviceId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /rewards/{rewardId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /redemptions/{redemptionId} {
+      allow get: if isOwner(resource.data.userId) || isAdmin();
+      allow list: if (isSignedIn() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow create: if isSignedIn();
+      allow update: if isAdmin();
+    }
+  }
+}
